@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Tracker — Admin</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- Admin Login -->
+  <div class="login-wrapper" id="adminLoginSection">
+    <div class="login-card">
+      <h1>Admin Dashboard</h1>
+      <p>Enter the admin password to view student progress</p>
+
+      <div class="form-group">
+        <label for="adminPassword">Password</label>
+        <input type="password" id="adminPassword" placeholder="Admin password"
+               onkeydown="if(event.key==='Enter') adminLogin();">
+      </div>
+      <button class="btn btn-primary" id="adminLoginBtn" onclick="adminLogin()">Log In</button>
+      <div class="error-msg" id="adminError"></div>
+
+      <a href="index.html" class="admin-link">Back to Student Login</a>
+    </div>
+  </div>
+
+  <!-- Admin Dashboard -->
+  <div class="container" id="adminDashboard" style="display: none;">
+    <div class="header">
+      <h1>Admin Dashboard</h1>
+      <div>
+        <button class="btn btn-primary btn-sm" onclick="loadAdminData()">Refresh</button>
+        <button class="btn btn-secondary btn-sm" onclick="adminLogout()" style="margin-left: 8px;">Log Out</button>
+      </div>
+    </div>
+
+    <div id="adminLoading" class="loading">
+      <div class="spinner"></div>
+      <p style="margin-top: 12px;">Loading student data...</p>
+    </div>
+
+    <div id="adminContent" style="display: none;">
+      <!-- Stats -->
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-value" id="statCompletion">0%</div>
+          <div class="stat-label">Overall Completion</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="statStudents">0</div>
+          <div class="stat-label">Total Students</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="statAvgTime">0m</div>
+          <div class="stat-label">Avg Time / Task</div>
+        </div>
+      </div>
+
+      <!-- Student Table -->
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>Student</th>
+            <th>Progress</th>
+            <th>Total Time</th>
+          </tr>
+        </thead>
+        <tbody id="studentTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>

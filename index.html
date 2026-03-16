@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Tracker — Login</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="login-wrapper">
+    <div class="login-card">
+      <h1>Student Tracker</h1>
+      <p>Log in to track your progress</p>
+
+      <form id="loginForm">
+        <div class="form-group">
+          <label for="email">Email</label>
+          <input type="email" id="email" placeholder="you@example.com" required>
+        </div>
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input type="password" id="password" placeholder="Your password" required>
+        </div>
+        <button type="submit" class="btn btn-primary" id="loginBtn">Log In</button>
+        <div class="error-msg" id="errorMsg"></div>
+      </form>
+
+      <a href="admin.html" class="admin-link">Admin Login</a>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    // Redirect if already logged in
+    if (getSession()) {
+      window.location.href = "dashboard.html";
+    }
+
+    var form = document.getElementById("loginForm");
+    var errorMsg = document.getElementById("errorMsg");
+    var loginBtn = document.getElementById("loginBtn");
+
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var email = document.getElementById("email").value.trim();
+      var password = document.getElementById("password").value.trim();
+
+      errorMsg.classList.remove("visible");
+      loginBtn.disabled = true;
+      loginBtn.textContent = "Logging in...";
+
+      login(email, password)
+        .then(function () {
+          window.location.href = "dashboard.html";
+        })
+        .catch(function (err) {
+          errorMsg.textContent = err.message;
+          errorMsg.classList.add("visible");
+          loginBtn.disabled = false;
+          loginBtn.textContent = "Log In";
+        });
+    });
+  </script>
+</body>
+</html>
