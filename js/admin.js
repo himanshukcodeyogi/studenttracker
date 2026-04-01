@@ -58,120 +58,150 @@ function loadAdminData() {
         adminLogout();
         return;
       }
-      document.getElementById("adminLoading").innerHTML = '<p style="color: #e63946;">' + err.message + '</p>';
+      document.getElementById("adminLoading").innerHTML = '<p style="color:#e63946;">' + err.message + '</p>';
     });
 }
 
 function renderAdminDashboard(students, progressList, tasks) {
-  // Build task lookup
-  var taskMap = {};
-  tasks.forEach(function (t) {
-    taskMap[t.taskId] = t;
-  });
   tasks.sort(function (a, b) { return a.order - b.order; });
 
-  // Build progress by student
+  // Build progress lookup: progressByStudent[email][taskId] = progressObj
   var progressByStudent = {};
   progressList.forEach(function (p) {
     if (!progressByStudent[p.email]) progressByStudent[p.email] = {};
     progressByStudent[p.email][p.taskId] = p;
   });
 
-  // Calculate stats
+  // Overall stats
   var totalCompleted = 0;
+  var totalPossible = students.length * tasks.length;
   var totalTime = 0;
-  var taskCompletionTimes = {};
+  var completedCount = 0;
 
   progressList.forEach(function (p) {
     if (p.status === "completed") {
       totalCompleted++;
       totalTime += p.accumulatedTime || 0;
-      if (!taskCompletionTimes[p.taskId]) taskCompletionTimes[p.taskId] = [];
-      taskCompletionTimes[p.taskId].push(p.accumulatedTime || 0);
+      completedCount++;
     }
   });
 
-  var totalPossible = students.length * tasks.length;
   var overallPct = totalPossible > 0 ? Math.round((totalCompleted / totalPossible) * 100) : 0;
-  var avgTime = totalCompleted > 0 ? (totalTime / totalCompleted) : 0;
+  var avgTime = completedCount > 0 ? totalTime / completedCount : 0;
 
-  // Render stats
   document.getElementById("statCompletion").textContent = overallPct + "%";
   document.getElementById("statStudents").textContent = students.length;
-  document.getElementById("statAvgTime").textContent = formatAdminDuration(avgTime);
+  document.getElementById("statAvgTime").textContent = minsToHHMMSS(avgTime);
 
-  // Render student table
-  var tbody = document.getElementById("studentTableBody");
-  tbody.innerHTML = "";
+  var wrap = document.getElementById("matrixWrap");
+  wrap.innerHTML = buildMatrixTable(students, tasks, progressByStudent)
+                 + buildMobileCards(students, tasks, progressByStudent);
+}
+
+function buildMatrixTable(students, tasks, progressByStudent) {
+  var html = '<div class="matrix-desktop"><table class="matrix-table"><thead><tr>';
+  html += '<th>Student</th>';
+  tasks.forEach(function (t) {
+    html += '<th>' + escapeHtml(t.taskName) + '<br><span class="min-label">min: ' + t.minDuration + ' min</span></th>';
+  });
+  html += '<th>Total Time</th><th>Completed</th></tr></thead><tbody>';
 
   students.forEach(function (student) {
     var sp = progressByStudent[student.email] || {};
-    var completed = 0;
-    var timeSpent = 0;
+    var studentTotalTime = 0;
+    var studentCompleted = 0;
 
-    Object.keys(sp).forEach(function (taskId) {
-      if (sp[taskId].status === "completed") {
-        completed++;
-        timeSpent += sp[taskId].accumulatedTime || 0;
-      }
-    });
+    html += '<tr>';
+    html += '<td class="student-cell"><strong>' + escapeHtml(student.name) + '</strong><br>'
+          + '<span class="student-email">' + escapeHtml(student.email) + '</span></td>';
 
-    var pct = tasks.length > 0 ? Math.round((completed / tasks.length) * 100) : 0;
-
-    // Student summary row
-    var tr = document.createElement("tr");
-    tr.className = "clickable";
-    tr.setAttribute("data-email", student.email);
-    tr.onclick = function () { toggleStudentDetails(student.email); };
-    tr.innerHTML =
-      '<td><strong>' + escapeHtml(student.name) + '</strong><br><span style="color:#999;font-size:12px;">' + escapeHtml(student.email) + '</span></td>' +
-      '<td>' + completed + ' / ' + tasks.length + ' (' + pct + '%)</td>' +
-      '<td>' + formatAdminDuration(timeSpent) + '</td>';
-    tbody.appendChild(tr);
-
-    // Student detail row (hidden)
-    var detailTr = document.createElement("tr");
-    detailTr.className = "student-details";
-    detailTr.id = "details-" + student.email;
-    var detailTd = document.createElement("td");
-    detailTd.colSpan = 3;
-
-    var detailHTML = '<table class="detail-table"><tr><th>Task</th><th>Status</th><th>Time Spent</th></tr>';
     tasks.forEach(function (task) {
-      var tp = sp[task.taskId];
-      var status = tp ? tp.status : "not started";
-      var time = tp ? formatAdminDuration(tp.accumulatedTime || 0) : "-";
-      var statusColor = status === "completed" ? "#2ec4b6" : status === "in-progress" ? "#4361ee" : status === "paused" ? "#f4a261" : "#adb5bd";
-      detailHTML += '<tr><td>' + escapeHtml(task.taskName) + '</td>' +
-        '<td><span style="color:' + statusColor + ';font-weight:600;">' + status + '</span></td>' +
-        '<td>' + time + '</td></tr>';
+      var p = sp[task.taskId];
+      var status = p ? p.status : "not started";
+      if (p && p.status === "completed") { studentCompleted++; studentTotalTime += p.accumulatedTime || 0; }
+      else if (p && (p.status === "in-progress" || p.status === "paused")) { studentTotalTime += p.accumulatedTime || 0; }
+
+      html += '<td class="task-cell">';
+      html += '<span class="status-badge status-' + status.replace(" ", "-") + '">' + status + '</span>';
+      if (p && p.accumulatedTime > 0) html += '<div class="cell-time">' + minsToHHMMSS(p.accumulatedTime) + '</div>';
+      if (p && p.completedAt) html += '<div class="cell-date">' + formatDate(p.completedAt) + '</div>';
+      else if (p && p.startedAt) html += '<div class="cell-date">started: ' + formatDate(p.startedAt) + '</div>';
+      html += '</td>';
     });
-    detailHTML += '</table>';
 
-    detailTd.innerHTML = detailHTML;
-    detailTr.appendChild(detailTd);
-    tbody.appendChild(detailTr);
+    var pct = tasks.length > 0 ? Math.round((studentCompleted / tasks.length) * 100) : 0;
+    html += '<td class="total-time-cell">' + minsToHHMMSS(studentTotalTime) + '</td>';
+    html += '<td class="pct-cell"><div class="mini-bar-wrap"><div class="mini-bar" style="width:' + pct + '%"></div></div>'
+          + '<span>' + studentCompleted + '/' + tasks.length + ' (' + pct + '%)</span></td>';
+    html += '</tr>';
   });
+
+  html += '</tbody></table></div>';
+  return html;
 }
 
-function toggleStudentDetails(email) {
-  var el = document.getElementById("details-" + email);
-  if (el) {
-    el.classList.toggle("visible");
-  }
+function buildMobileCards(students, tasks, progressByStudent) {
+  var html = '<div class="mobile-cards">';
+
+  students.forEach(function (student) {
+    var sp = progressByStudent[student.email] || {};
+    var studentTotalTime = 0;
+    var studentCompleted = 0;
+
+    tasks.forEach(function (task) {
+      var p = sp[task.taskId];
+      if (p && p.status === "completed") { studentCompleted++; studentTotalTime += p.accumulatedTime || 0; }
+      else if (p && (p.status === "in-progress" || p.status === "paused")) { studentTotalTime += p.accumulatedTime || 0; }
+    });
+
+    var pct = tasks.length > 0 ? Math.round((studentCompleted / tasks.length) * 100) : 0;
+
+    html += '<div class="student-card">';
+    html += '<div class="card-header">'
+          + '<div><div class="card-name">' + escapeHtml(student.name) + '</div>'
+          + '<div class="card-email">' + escapeHtml(student.email) + '</div></div>'
+          + '<div class="card-time">' + minsToHHMMSS(studentTotalTime) + '</div>'
+          + '</div>';
+    html += '<div class="card-bar-wrap"><div class="card-bar" style="width:' + pct + '%"></div></div>';
+    html += '<div class="card-pct">' + studentCompleted + ' / ' + tasks.length + ' tasks (' + pct + '%)</div>';
+    html += '<div class="card-tasks">';
+
+    tasks.forEach(function (task) {
+      var p = sp[task.taskId];
+      var status = p ? p.status : "not started";
+      html += '<div class="card-task-row">';
+      html += '<span class="card-task-name">' + escapeHtml(task.taskName) + '</span>';
+      html += '<span class="status-badge status-' + status.replace(" ", "-") + '">' + status + '</span>';
+      if (p && p.accumulatedTime > 0) html += '<span class="card-task-time">' + minsToHHMMSS(p.accumulatedTime) + '</span>';
+      html += '</div>';
+    });
+
+    html += '</div></div>';
+  });
+
+  html += '</div>';
+  return html;
 }
 
-function formatAdminDuration(minutes) {
-  if (!minutes || minutes <= 0) return "0m";
-  var hrs = Math.floor(minutes / 60);
-  var mins = Math.round(minutes % 60);
-  if (hrs > 0) return hrs + "h " + mins + "m";
-  return mins + "m";
+function minsToHHMMSS(minutes) {
+  var totalSeconds = Math.floor((minutes || 0) * 60);
+  var h = Math.floor(totalSeconds / 3600);
+  var m = Math.floor((totalSeconds % 3600) / 60);
+  var s = totalSeconds % 60;
+  return pad2(h) + ":" + pad2(m) + ":" + pad2(s);
+}
+
+function pad2(n) { return n < 10 ? "0" + n : "" + n; }
+
+function formatDate(isoStr) {
+  if (!isoStr) return "";
+  var d = new Date(isoStr);
+  return d.toLocaleDateString() + " " + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
 function escapeHtml(str) {
   var div = document.createElement("div");
-  div.textContent = str;
+  div.textContent = str || "";
   return div.innerHTML;
 }
 

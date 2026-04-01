@@ -19,6 +19,10 @@ body {
   padding: 24px 16px;
 }
 
+.container-admin {
+  max-width: 1200px;
+}
+
 /* ---- Login Page ---- */
 
 .login-wrapper {
@@ -143,14 +147,41 @@ body {
 }
 
 .error-msg {
-  color: #e63946;
-  font-size: 13px;
-  margin-top: 12px;
   display: none;
+  background: #fff5f5;
+  border: 1.5px solid #f8c8cc;
+  border-left: 4px solid #e63946;
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  color: #c0392b;
+  font-size: 14px;
+  font-weight: 500;
 }
 
 .error-msg.visible {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  animation: slideDown 0.25s ease;
+}
+
+.error-msg.visible::before {
+  content: "\26A0";
+  font-size: 18px;
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.error-msg.warning {
+  background: #fffbf0;
+  border-color: #f9e4b0;
+  border-left-color: #f4a261;
+  color: #92580a;
+}
+
+.error-msg.warning.visible::before {
+  content: "\23F0";
 }
 
 .admin-link {
@@ -314,71 +345,215 @@ body {
   color: #f4a261;
 }
 
-/* ---- Admin ---- */
+/* ---- Admin Matrix ---- */
 
-.admin-table {
+.matrix-wrap {
+  overflow-x: auto;
+}
+
+.matrix-table {
   width: 100%;
   border-collapse: collapse;
   background: #fff;
   border-radius: 10px;
   overflow: hidden;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+  font-size: 13px;
+  white-space: nowrap;
 }
 
-.admin-table th,
-.admin-table td {
-  padding: 12px 16px;
-  text-align: left;
-  border-bottom: 1px solid #f0f0f0;
-  font-size: 14px;
-}
-
-.admin-table th {
+.matrix-table th {
   background: #f8f9fa;
   font-weight: 600;
   color: #444;
-  font-size: 12px;
+  font-size: 11px;
   text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.4px;
+  padding: 10px 14px;
+  border-bottom: 2px solid #e8e8e8;
+  text-align: center;
 }
 
-.admin-table tr:hover {
+.matrix-table th:first-child {
+  text-align: left;
+}
+
+.matrix-table td {
+  padding: 10px 14px;
+  border-bottom: 1px solid #f0f0f0;
+  vertical-align: top;
+}
+
+.matrix-table tr:hover td {
   background: #f8f9ff;
 }
 
-.admin-table tr.clickable {
-  cursor: pointer;
+.matrix-table .min-label {
+  font-size: 10px;
+  color: #aaa;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
 }
 
-.student-details {
-  display: none;
-  padding: 16px 20px;
-  background: #f8f9ff;
+.student-cell {
+  min-width: 160px;
 }
 
-.student-details.visible {
-  display: table-row;
+.student-email {
+  font-size: 11px;
+  color: #aaa;
 }
 
-.student-details td {
-  padding: 0;
+.task-cell {
+  text-align: center;
+  min-width: 130px;
 }
 
-.detail-table {
-  width: 100%;
-  border-collapse: collapse;
-  margin: 8px 0;
+.status-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
 }
 
-.detail-table th,
-.detail-table td {
-  padding: 8px 12px;
+.status-completed    { background: #d1f5f0; color: #0e9e8e; }
+.status-in-progress  { background: #dde4ff; color: #3451d1; }
+.status-paused       { background: #fde8d2; color: #c96a1a; }
+.status-not-started  { background: #f0f0f0; color: #aaa; }
+
+.cell-time {
+  font-family: "SF Mono", "Fira Code", monospace;
+  font-size: 12px;
+  color: #555;
+  margin-top: 4px;
+}
+
+.cell-date {
+  font-size: 10px;
+  color: #bbb;
+  margin-top: 2px;
+}
+
+.total-time-cell {
+  font-family: "SF Mono", "Fira Code", monospace;
   font-size: 13px;
-  border-bottom: 1px solid #e8e8e8;
+  font-weight: 600;
+  color: #333;
+  text-align: center;
+  white-space: nowrap;
 }
 
-.detail-table th {
-  background: #eef0f8;
+.pct-cell {
+  text-align: center;
+  min-width: 120px;
+  font-size: 12px;
+  color: #555;
+}
+
+.mini-bar-wrap {
+  background: #eee;
+  border-radius: 4px;
+  height: 6px;
+  margin-bottom: 4px;
+  overflow: hidden;
+}
+
+.mini-bar {
+  background: #4361ee;
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.3s;
+}
+
+/* Desktop: show table, hide cards */
+.matrix-desktop { display: block; }
+.mobile-cards   { display: none; }
+
+/* ---- Mobile Student Cards ---- */
+
+.student-card {
+  background: #fff;
+  border-radius: 10px;
+  padding: 16px;
+  margin-bottom: 12px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 10px;
+}
+
+.card-name {
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.card-email {
+  font-size: 11px;
+  color: #aaa;
+  margin-top: 2px;
+}
+
+.card-time {
+  font-family: "SF Mono", "Fira Code", monospace;
+  font-size: 14px;
+  font-weight: 700;
+  color: #4361ee;
+}
+
+.card-bar-wrap {
+  background: #eee;
+  border-radius: 4px;
+  height: 6px;
+  margin-bottom: 6px;
+  overflow: hidden;
+}
+
+.card-bar {
+  background: #4361ee;
+  height: 100%;
+  border-radius: 4px;
+}
+
+.card-pct {
+  font-size: 12px;
+  color: #888;
+  margin-bottom: 12px;
+}
+
+.card-tasks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.card-task-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 0;
+  border-top: 1px solid #f0f0f0;
+}
+
+.card-task-name {
+  flex: 1;
+  font-size: 13px;
+  color: #333;
+  min-width: 100px;
+}
+
+.card-task-time {
+  font-family: "SF Mono", "Fira Code", monospace;
+  font-size: 12px;
+  color: #555;
 }
 
 .stats-row {
@@ -432,6 +607,11 @@ body {
   to { transform: rotate(360deg); }
 }
 
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
 /* ---- Responsive ---- */
 
 @media (max-width: 600px) {
@@ -462,4 +642,8 @@ body {
     gap: 8px;
     align-items: flex-start;
   }
+
+  /* Mobile: hide table, show cards */
+  .matrix-desktop { display: none; }
+  .mobile-cards   { display: block; }
 }

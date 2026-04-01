@@ -7,10 +7,33 @@
 var ADMIN_PASSWORD = "admin123"; // Change this to your desired admin password
 var ADMIN_SESSION_TOKEN = null;
 
+// ---- Time Helpers ----
+
+function minutesToHHMMSS(minutes) {
+  var totalSeconds = Math.floor(minutes * 60);
+  var h = Math.floor(totalSeconds / 3600);
+  var m = Math.floor((totalSeconds % 3600) / 60);
+  var s = totalSeconds % 60;
+  return pad2(h) + ":" + pad2(m) + ":" + pad2(s);
+}
+
+function hhmmssToMinutes(str) {
+  if (!str || str === "" || str === 0) return 0;
+  var parts = str.toString().split(":");
+  if (parts.length !== 3) return parseFloat(str) || 0; // fallback for old numeric values
+  return parseInt(parts[0]) * 60 + parseInt(parts[1]) + parseInt(parts[2]) / 60;
+}
+
+function pad2(n) { return n < 10 ? "0" + n : "" + n; }
+
 // ---- Sheet Helpers ----
 
 function getSheet(name) {
-  return SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
+  if (!sheet) {
+    throw new Error('Sheet "' + name + '" not found. Check that the tab is named exactly "' + name + '".');
+  }
+  return sheet;
 }
 
 function findStudentRow(email) {
@@ -158,7 +181,7 @@ function handleGetProgress(body) {
         status: data[i][2],
         startedAt: data[i][3] ? new Date(data[i][3]).toISOString() : null,
         completedAt: data[i][4] ? new Date(data[i][4]).toISOString() : null,
-        accumulatedTime: data[i][5] || 0,
+        accumulatedTime: hhmmssToMinutes(data[i][5]),
         lastResumedAt: data[i][6] ? new Date(data[i][6]).toISOString() : null
       });
     }
@@ -230,7 +253,7 @@ function handleStartTask(body) {
 
   var sheet = getSheet("Progress");
   var now = new Date();
-  sheet.appendRow([email, taskId, "in-progress", now, "", 0, now]);
+  sheet.appendRow([email, taskId, "in-progress", now, "", "00:00:00", now]);
 
   return jsonResponse({ success: true, startedAt: now.toISOString(), lastResumedAt: now.toISOString() });
 }
@@ -255,10 +278,10 @@ function handlePauseTask(body) {
   var lastResumedAt = new Date(progress.data[6]);
   var now = new Date();
   var elapsedMinutes = (now.getTime() - lastResumedAt.getTime()) / 60000;
-  var newAccumulated = (progress.data[5] || 0) + elapsedMinutes;
+  var newAccumulated = hhmmssToMinutes(progress.data[5]) + elapsedMinutes;
 
-  sheet.getRange(progress.row, 3).setValue("paused");          // Status
-  sheet.getRange(progress.row, 6).setValue(newAccumulated);    // Accumulated Time
+  sheet.getRange(progress.row, 3).setValue("paused");                        // Status
+  sheet.getRange(progress.row, 6).setValue(minutesToHHMMSS(newAccumulated)); // Accumulated Time
   sheet.getRange(progress.row, 7).setValue("");                // Clear Last Resumed At
 
   return jsonResponse({ success: true, accumulatedTime: newAccumulated });
@@ -307,7 +330,7 @@ function handleCompleteTask(body) {
   }
 
   // Calculate total accumulated time
-  var accumulated = progress.data[5] || 0;
+  var accumulated = hhmmssToMinutes(progress.data[5]);
   if (status === "in-progress") {
     var lastResumedAt = new Date(progress.data[6]);
     var now = new Date();
@@ -335,9 +358,9 @@ function handleCompleteTask(body) {
 
   var sheet = getSheet("Progress");
   var completedAt = new Date();
-  sheet.getRange(progress.row, 3).setValue("completed");       // Status
-  sheet.getRange(progress.row, 5).setValue(completedAt);       // Completed At
-  sheet.getRange(progress.row, 6).setValue(accumulated);       // Final Accumulated Time
+  sheet.getRange(progress.row, 3).setValue("completed");                      // Status
+  sheet.getRange(progress.row, 5).setValue(completedAt);                      // Completed At
+  sheet.getRange(progress.row, 6).setValue(minutesToHHMMSS(accumulated));     // Final Accumulated Time
   sheet.getRange(progress.row, 7).setValue("");                 // Clear Last Resumed At
 
   return jsonResponse({ success: true, completedAt: completedAt.toISOString(), accumulatedTime: accumulated });
@@ -389,7 +412,7 @@ function handleAdminGetAll(body) {
       status: progressData[j][2],
       startedAt: progressData[j][3] ? new Date(progressData[j][3]).toISOString() : null,
       completedAt: progressData[j][4] ? new Date(progressData[j][4]).toISOString() : null,
-      accumulatedTime: progressData[j][5] || 0,
+      accumulatedTime: hhmmssToMinutes(progressData[j][5]),
       lastResumedAt: progressData[j][6] ? new Date(progressData[j][6]).toISOString() : null
     });
   }

@@ -47,7 +47,14 @@ function showLoading(show) {
 function showError(msg) {
   var el = document.getElementById("dashboardError");
   el.textContent = msg;
-  el.classList.add("visible");
+  el.className = "error-msg visible";
+  setTimeout(function () { el.classList.remove("visible"); }, 5000);
+}
+
+function showWarning(msg) {
+  var el = document.getElementById("dashboardError");
+  el.textContent = msg;
+  el.className = "error-msg warning visible";
   setTimeout(function () { el.classList.remove("visible"); }, 5000);
 }
 
@@ -106,12 +113,11 @@ function getIconHTML(status) {
 }
 
 function formatDuration(minutes) {
-  var hrs = Math.floor(minutes / 60);
-  var mins = Math.floor(minutes % 60);
-  var secs = Math.floor((minutes * 60) % 60);
-  if (hrs > 0) return hrs + "h " + mins + "m";
-  if (mins > 0) return mins + "m " + secs + "s";
-  return secs + "s";
+  var totalSeconds = Math.floor(minutes * 60);
+  var hrs = Math.floor(totalSeconds / 3600);
+  var mins = Math.floor((totalSeconds % 3600) / 60);
+  var secs = totalSeconds % 60;
+  return pad(hrs) + ":" + pad(mins) + ":" + pad(secs);
 }
 
 function buildTaskHTML(task, status, p) {
@@ -130,13 +136,12 @@ function buildTaskHTML(task, status, p) {
     actions =
       '<span class="timer-display" id="timer-' + task.taskId + '">00:00</span>' +
       '<button class="btn btn-warning btn-sm" onclick="pauseTask(\'' + task.taskId + '\')">Pause</button>' +
-      '<button class="btn btn-success btn-sm" id="complete-' + task.taskId + '" onclick="completeTask(\'' + task.taskId + '\')" disabled>Complete</button>';
+      '<button class="btn btn-success btn-sm" id="complete-' + task.taskId + '" onclick="completeTask(\'' + task.taskId + '\')">Complete</button>';
   } else if (status === "paused") {
     actions =
       '<span class="timer-display paused" id="timer-' + task.taskId + '">' + formatDuration(p.accumulatedTime) + '</span>' +
       '<button class="btn btn-primary btn-sm" onclick="resumeTask(\'' + task.taskId + '\')">Resume</button>' +
-      '<button class="btn btn-success btn-sm" id="complete-' + task.taskId + '" onclick="completeTask(\'' + task.taskId + '\')"' +
-      (p.accumulatedTime >= task.minDuration ? '' : ' disabled') + '>Complete</button>';
+      '<button class="btn btn-success btn-sm" id="complete-' + task.taskId + '" onclick="completeTask(\'' + task.taskId + '\')">Complete</button>';
   }
 
   return icon +
@@ -177,11 +182,6 @@ function startTimerIfNeeded() {
       timerEl.textContent = formatTimerDisplay(totalMinutes);
     }
 
-    // Enable complete button if min duration met
-    var completeBtn = document.getElementById("complete-" + activeTask.taskId);
-    if (completeBtn && totalMinutes >= activeTask.minDuration) {
-      completeBtn.disabled = false;
-    }
   }, 1000);
 }
 
@@ -190,11 +190,7 @@ function formatTimerDisplay(minutes) {
   var hrs = Math.floor(totalSeconds / 3600);
   var mins = Math.floor((totalSeconds % 3600) / 60);
   var secs = totalSeconds % 60;
-
-  if (hrs > 0) {
-    return pad(hrs) + ":" + pad(mins) + ":" + pad(secs);
-  }
-  return pad(mins) + ":" + pad(secs);
+  return pad(hrs) + ":" + pad(mins) + ":" + pad(secs);
 }
 
 function pad(n) {
@@ -252,6 +248,27 @@ function resumeTask(taskId) {
 }
 
 function completeTask(taskId) {
+  // Client-side time check before hitting the server
+  var task = null;
+  for (var i = 0; i < tasks.length; i++) {
+    if (tasks[i].taskId === taskId) { task = tasks[i]; break; }
+  }
+  var p = progress[taskId];
+  if (task && p) {
+    var accumulated = p.accumulatedTime || 0;
+    if (p.status === "in-progress" && p.lastResumedAt) {
+      accumulated += (Date.now() - new Date(p.lastResumedAt).getTime()) / 60000;
+    }
+    if (accumulated < task.minDuration) {
+      var secsLeft = Math.ceil((task.minDuration - accumulated) * 60);
+      var mins = Math.floor(secsLeft / 60);
+      var secs = secsLeft % 60;
+      var timeStr = mins > 0 ? mins + " min " + (secs > 0 ? secs + " sec" : "") : secs + " sec";
+      showWarning("Abhi complete nahi kar sakte. " + timeStr.trim() + " aur baaki hai.");
+      return;
+    }
+  }
+
   disableActions();
   callApi("completeTask", { email: session.email, token: session.token, taskId: taskId })
     .then(function (result) {
